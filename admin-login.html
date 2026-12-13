@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>כניסה – ניהול הזמנות</title>
+<style>
+  body{margin:0;min-height:100vh;display:grid;place-items:center;background:#f4f1ea;font:17px system-ui,-apple-system,"Segoe UI",Arial,sans-serif;color:#1c2430}
+  form{background:#fff;border:1px solid #e4dfd4;border-radius:16px;padding:28px;width:min(92vw,360px)}
+  h1{font-size:22px;margin:0 0 18px}
+  input{width:100%;padding:14px;border:1px solid #cfc9bb;border-radius:10px;font-size:17px;box-sizing:border-box;margin-bottom:14px}
+  button{width:100%;padding:14px;border:0;border-radius:10px;background:#1f5f4a;color:#fff;font-size:17px;font-weight:600;cursor:pointer}
+  .err{color:#b3261e;margin:0 0 12px;font-size:15px;display:none}
+  .err.on{display:block}
+</style>
+</head>
+<body>
+<form method="post" action="/admin/login">
+  <h1>ניהול הזמנות</h1>
+  <p class="err" id="err">הסיסמה שגויה, נסו שוב.</p>
+  <input type="password" name="password" placeholder="סיסמה" autocomplete="current-password" autofocus required>
+  <button type="submit">כניסה</button>
+</form>
+<script>if (location.search.indexOf('error=1') > -1) document.getElementById('err').classList.add('on');</script>
+</body>
+</html>

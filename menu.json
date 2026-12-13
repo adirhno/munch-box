@@ -1,0 +1,144 @@
+{
+  "business": {
+    "name": "Munch Box",
+    "hours": "שעות הפתיחה שלכם כאן",
+    "address": "הכתובת שלכם כאן",
+    "delivery": false
+  },
+  "quantities": ["1", "2", "3", "4", "5"],
+  "products": [
+    {
+      "id": "pastry",
+      "name": "קרואסון גלידה",
+      "price": 35,
+      "note": "איזה כדור גלידה ואיזה ממרח שוקולד?"
+    },
+    {
+      "id": "desserts",
+      "name": "קינוחים",
+      "flat": true,
+      "options": [
+        {
+          "id": "item",
+          "label": "איזה קינוח?",
+          "choices": [
+            { "id": "waffle", "label": "וופל בלגי", "price": 40, "note": "איזה כדור גלידה ואיזה שוקולד?" },
+            { "id": "cookies", "label": "קוקיז בטעמים", "note": "איזה טעם?" },
+            { "id": "crepe", "label": "קרפ צרפתי", "price": 25, "note": "איזה שוקולד?" },
+            { "id": "pashapish10", "label": "פשאפיש 10₪", "price": 10, "note": "איזה שוקולד?" },
+            { "id": "pashapish20", "label": "פשאפיש 20₪", "price": 20, "note": "איזה שוקולד?" },
+            { "id": "box_half", "label": "קופסת גלידה חצי קילו", "note": "אילו טעמים?" },
+            { "id": "box_kilo", "label": "קופסת גלידה קילו", "note": "אילו טעמים?" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "kashtuta",
+      "name": "קשטוטה",
+      "price": 35,
+      "options": [
+        {
+          "id": "flavor",
+          "label": "איזה טעם?",
+          "choices": [
+            { "id": "classic", "label": "קלאסי" },
+            { "id": "lolita", "label": "לוליטה (קורנפלקס)" },
+            { "id": "dubai", "label": "דובאי" },
+            { "id": "mix", "label": "מיקס שוקולד" },
+            { "id": "marshmallow", "label": "מרשמלו" },
+            { "id": "oreo", "label": "אוריו" },
+            { "id": "lotus", "label": "לוטוס" },
+            { "id": "fruits", "label": "פירות" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cakes",
+      "name": "עוגות",
+      "flat": true,
+      "options": [
+        {
+          "id": "cake",
+          "label": "איזו עוגה?",
+          "choices": [
+            { "id": "tres", "label": "טרליצ'ה", "price": 30 },
+            { "id": "souffle", "label": "סופלה", "price": 35 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "milkshake",
+      "name": "מילקשייק",
+      "price": 25,
+      "options": [
+        {
+          "id": "flavor",
+          "label": "איזה טעם?",
+          "choices": [
+            { "id": "oreo", "label": "אוריו" },
+            { "id": "strawberry", "label": "תות" },
+            { "id": "lotus", "label": "לוטוס" },
+            { "id": "vanilla", "label": "וניל" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "mojito",
+      "name": "מוחיטו",
+      "price": 20,
+      "options": [
+        {
+          "id": "flavor",
+          "label": "איזה טעם?",
+          "choices": [
+            { "id": "strawberry", "label": "תות" },
+            { "id": "peachy", "label": "פרו בירי" },
+            { "id": "mastic", "label": "מסטיק" },
+            { "id": "watermelon", "label": "אבטיח" }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "hot",
+      "name": "משקאות חמים",
+      "flat": true,
+      "options": [
+        {
+          "id": "drink",
+          "label": "איזה משקה?",
+          "choices": [
+            { "id": "hafuch", "label": "הפוך", "price": 15 },
+            { "id": "choco", "label": "שוקו חם", "price": 15 },
+            { "id": "espresso", "label": "אספרסו", "price": 10 },
+            { "id": "sahlab", "label": "סחלב", "price": 15 },
+            { "id": "tea", "label": "תה נענע", "price": 15 }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cold",
+      "name": "משקאות קרים",
+      "flat": true,
+      "options": [
+        {
+          "id": "drink",
+          "label": "איזה משקה?",
+          "choices": [
+            { "id": "icedcoffee", "label": "קפה קר", "price": 20 },
+            { "id": "xl", "label": "XL", "price": 7 },
+            { "id": "xlten", "label": "XL TEN", "price": 7 },
+            { "id": "cola", "label": "קולה", "price": 7 },
+            { "id": "zero", "label": "קולה זירו", "price": 7 },
+            { "id": "water", "label": "מים", "price": 7 }
+          ]
+        }
+      ]
+    }
+  ]
+}

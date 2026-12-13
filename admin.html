@@ -1,0 +1,263 @@
+<!doctype html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f5f4a">
+<link rel="manifest" href="/admin.webmanifest">
+<link rel="apple-touch-icon" href="/admin-icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>הזמנות</title>
+<style>
+  :root{--bg:#f4f1ea;--card:#fff;--ink:#1c2430;--mute:#667085;--line:#e4dfd4;--green:#1f5f4a;--amber:#b7791f;--blue:#2b6cb0;--red:#b3261e}
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,-apple-system,"Segoe UI",Arial,sans-serif;padding-bottom:40px}
+  header{position:sticky;top:0;z-index:5;background:var(--green);color:#fff;padding:10px 14px;padding-top:max(10px,env(safe-area-inset-top))}
+  .top{display:flex;align-items:center;gap:10px}
+  .top h1{margin:0;font-size:19px;flex:1}
+  .dot{width:10px;height:10px;border-radius:50%;background:#7bd88f}
+  .dot.off{background:#f0a3a3}
+  .iconbtn{border:0;background:rgba(255,255,255,.18);color:#fff;border-radius:10px;padding:7px 10px;font-size:15px;cursor:pointer}
+  .iconbtn.on{background:#fff;color:var(--green)}
+  nav{display:flex;gap:6px;margin-top:10px}
+  nav button{flex:1;border:0;border-radius:10px;padding:9px 4px;font-size:15px;font-weight:600;background:rgba(255,255,255,.18);color:#fff;cursor:pointer}
+  nav button.on{background:#fff;color:var(--green)}
+  nav .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#e53935;color:#fff;font-size:13px;margin-inline-start:4px}
+  main{max-width:720px;margin:0 auto;padding:14px}
+  .empty{text-align:center;color:var(--mute);padding:50px 0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .card.new{border-color:#e0a82e;box-shadow:0 0 0 2px rgba(224,168,46,.25)}
+  .card.flash{animation:flash 1.4s ease 3}
+  @keyframes flash{50%{background:#fff4cf}}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+  .num{font-weight:700;font-size:18px}
+  .time{color:var(--mute);font-size:14px;margin-inline-start:auto}
+  .st{font-size:13px;font-weight:700;border-radius:99px;padding:2px 10px;color:#fff}
+  .st.new{background:var(--amber)} .st.preparing{background:var(--blue)} .st.ready{background:var(--green)} .st.done{background:#667085} .st.cancelled{background:var(--red)}
+  .who{margin:8px 0 2px;font-size:17px;font-weight:600}
+  .who a{font-weight:400;color:var(--blue);text-decoration:none;margin-inline-start:6px}
+  ul{margin:8px 0;padding-inline-start:20px}
+  li{margin:2px 0;font-size:17px}
+  .meta{color:var(--mute);font-size:15px}
+  .meta b{color:var(--ink)}
+  .actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+  .actions button{flex:1 1 120px;padding:12px 8px;border-radius:12px;border:1px solid var(--line);background:#fff;font-size:16px;font-weight:600;cursor:pointer}
+  .actions .main{background:var(--green);color:#fff;border-color:var(--green)}
+  .actions .warn{color:var(--red)}
+  .actions button:disabled{opacity:.5}
+  .sent{color:var(--green);font-size:14px;margin-top:6px}
+  footer{max-width:720px;margin:10px auto;padding:0 14px;text-align:center}
+  footer form{display:inline}
+  footer button{border:0;background:none;color:var(--mute);text-decoration:underline;font-size:14px;cursor:pointer}
+  #toast{position:fixed;bottom:20px;inset-inline:16px;max-width:420px;margin:0 auto;background:#222;color:#fff;padding:12px 14px;border-radius:12px;display:none;z-index:9}
+</style>
+</head>
+<body>
+<header>
+  <div class="top">
+    <span class="dot" id="dot" title="מחובר"></span>
+    <h1 id="title">הזמנות</h1>
+    <button class="iconbtn" id="soundBtn" type="button">🔕 צליל</button>
+    <button class="iconbtn" id="awakeBtn" type="button">📱 מסך דלוק</button>
+  </div>
+  <nav>
+    <button type="button" data-tab="active" class="on">פעילות<span class="badge" id="bActive" hidden></span></button>
+    <button type="button" data-tab="done">הושלמו</button>
+    <button type="button" data-tab="requests">פניות<span class="badge" id="bReq" hidden></span></button>
+  </nav>
+</header>
+<main id="list"></main>
+<footer>
+  <form method="post" action="/admin/logout"><button type="submit">התנתקות</button></form>
+</footer>
+<div id="toast" role="status"></div>
+
+<script>
+(function () {
+  var TAB = 'active', lastMax = null, soundOn = false, audioCtx = null, wakeLock = null;
+  var STATUS_TEXT = { new: 'חדשה', preparing: 'בהכנה', ready: 'מוכנה', done: 'נמסרה', cancelled: 'בוטלה' };
+
+  // build elements safely (text only, never HTML from the server)
+  function h(tag, attrs) {
+    var e = document.createElement(tag);
+    if (attrs) for (var k in attrs) {
+      if (k === 'class') e.className = attrs[k];
+      else if (k === 'text') e.textContent = attrs[k];
+      else if (k.slice(0, 2) === 'on') e.addEventListener(k.slice(2), attrs[k]);
+      else e.setAttribute(k, attrs[k]);
+    }
+    for (var i = 2; i < arguments.length; i++) {
+      var c = arguments[i];
+      if (c == null) continue;
+      e.appendChild(typeof c === 'string' ? document.createTextNode(c) : c);
+    }
+    return e;
+  }
+  var $ = function (id) { return document.getElementById(id); };
+
+  function toast(msg) {
+    var t = $('toast'); t.textContent = msg; t.style.display = 'block';
+    clearTimeout(toast.t); toast.t = setTimeout(function () { t.style.display = 'none'; }, 4500);
+  }
+  function api(path, opts) {
+    opts = opts || {};
+    if (opts.body) { opts.method = 'POST'; opts.headers = { 'Content-Type': 'application/json' }; opts.body = JSON.stringify(opts.body); }
+    return fetch(path, opts).then(function (r) {
+      if (r.status === 401) { location.href = '/admin/login'; throw new Error('auth'); }
+      return r.json().then(function (j) { j._status = r.status; return j; });
+    });
+  }
+
+  function localPhone(p) { return /^972/.test(p) ? '0' + p.slice(3) : p; }
+  function fmtTime(ms) {
+    return new Date(ms).toLocaleString('he-IL', { timeZone: 'Asia/Jerusalem', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  }
+  function ago(ms) {
+    var m = Math.max(0, Math.round((Date.now() - ms) / 60000));
+    if (m < 1) return 'ממש עכשיו';
+    if (m < 60) return 'לפני ' + m + ' דק׳';
+    var hr = Math.floor(m / 60);
+    return hr < 24 ? 'לפני ' + hr + ' שע׳' : fmtTime(ms);
+  }
+
+  // ---- sound & keep-awake
+  function beep() {
+    if (!soundOn || !audioCtx) return;
+    [0, 0.25, 0.5].forEach(function (d, i) {
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.frequency.value = i === 2 ? 1175 : 880; o.connect(g); g.connect(audioCtx.destination);
+      var t = audioCtx.currentTime + d;
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.4, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.start(t); o.stop(t + 0.22);
+    });
+  }
+  $('soundBtn').addEventListener('click', function () {
+    soundOn = !soundOn;
+    if (soundOn) { audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)(); audioCtx.resume(); beep(); }
+    this.textContent = soundOn ? '🔔 צליל' : '🔕 צליל';
+    this.classList.toggle('on', soundOn);
+    try { localStorage.setItem('sound', soundOn ? '1' : '0'); } catch (e) {}
+  });
+  $('awakeBtn').addEventListener('click', function () {
+    var btn = this;
+    if (wakeLock) { wakeLock.release(); wakeLock = null; btn.classList.remove('on'); return; }
+    if (!navigator.wakeLock) return toast('הדפדפן הזה לא תומך בהשארת המסך דלוק');
+    navigator.wakeLock.request('screen').then(function (l) { wakeLock = l; btn.classList.add('on'); l.addEventListener('release', function () { wakeLock = null; btn.classList.remove('on'); }); })
+      .catch(function () { toast('לא הצלחנו להשאיר את המסך דלוק'); });
+  });
+
+  // ---- rendering
+  function badge(el, n) { el.hidden = !n; el.textContent = n || ''; }
+
+  function orderCard(o, flash) {
+    var items = h('ul');
+    o.items.forEach(function (it) {
+      var sel = it.selections && it.selections.length ? ' (' + it.selections.join(', ') + ')' : '';
+      items.appendChild(h('li', { text: it.product + sel + ' – ' + it.qty }));
+    });
+    var card = h('div', { class: 'card ' + o.status + (flash ? ' flash' : '') });
+    card.appendChild(h('div', { class: 'row' },
+      h('span', { class: 'num', text: '#' + o.n }),
+      h('span', { class: 'st ' + o.status, text: STATUS_TEXT[o.status] || o.status }),
+      h('span', { class: 'time', text: ago(new Date(o.createdAt).getTime()) })
+    ));
+    card.appendChild(h('div', { class: 'who' }, o.customerName,
+      h('a', { href: 'tel:+' + encodeURIComponent(o.phone), text: '📞 ' + localPhone(o.phone) }),
+      h('a', { href: 'https://wa.me/' + encodeURIComponent(o.phone), target: '_blank', rel: 'noopener', text: 'וואטסאפ' })
+    ));
+    card.appendChild(items);
+    card.appendChild(h('div', { class: 'meta' }, h('b', { text: o.method }), o.address ? ' – ' + o.address : '', ' · ', h('b', { text: o.when }), o.total ? ' · סה״כ ' + o.total + '₪' : ''));
+
+    var acts = h('div', { class: 'actions' });
+    function setStatus(status, ask) {
+      return function () {
+        if (ask && !confirm(ask)) return;
+        api('/admin/api/orders/' + o.n + '/status', { body: { status: status } }).then(function (r) {
+          if (r.ok) load(); else toast('העדכון נכשל');
+        });
+      };
+    }
+    if (o.status === 'new') acts.appendChild(h('button', { class: 'main', onclick: setStatus('preparing'), text: 'התחל הכנה' }));
+    if (o.status === 'new' || o.status === 'preparing') acts.appendChild(h('button', { class: o.status === 'preparing' ? 'main' : '', onclick: setStatus('ready'), text: 'מוכנה' }));
+    if (o.status === 'ready') {
+      acts.appendChild(h('button', { class: 'main', onclick: setStatus('done'), text: 'נמסרה ✔' }));
+      acts.appendChild(h('button', { text: o.notifiedAt ? 'הודע שוב ללקוח' : 'הודע ללקוח', onclick: function () {
+        var b = this;
+        if (!confirm('לשלוח ללקוח הודעת וואטסאפ שההזמנה מוכנה?')) return;
+        b.disabled = true;
+        api('/admin/api/orders/' + o.n + '/notify', { body: {} }).then(function (r) {
+          b.disabled = false;
+          if (r.ok) { toast('ההודעה נשלחה ללקוח'); load(); }
+          else if (r.reason === 'window') toast('לא נשלח: עברו יותר מ-24 שעות מההודעה האחרונה של הלקוח. אפשר להתקשר אליו.');
+          else toast('השליחה נכשלה. אפשר להתקשר ללקוח.');
+        });
+      } }));
+    }
+    if (o.status === 'done' || o.status === 'cancelled') acts.appendChild(h('button', { onclick: setStatus('new'), text: 'החזר להזמנות פעילות' }));
+    if (o.status !== 'done' && o.status !== 'cancelled') acts.appendChild(h('button', { class: 'warn', onclick: setStatus('cancelled', 'לבטל את הזמנה #' + o.n + '?'), text: 'ביטול' }));
+    card.appendChild(acts);
+    if (o.notifiedAt) card.appendChild(h('div', { class: 'sent', text: '✔ הלקוח עודכן בוואטסאפ (' + fmtTime(new Date(o.notifiedAt).getTime()) + ')' }));
+    return card;
+  }
+
+  function renderOrders(data) {
+    var list = $('list'); list.textContent = '';
+    var max = data.orders.reduce(function (m, o) { return Math.max(m, o.n); }, 0);
+    if (!data.orders.length) list.appendChild(h('div', { class: 'empty', text: TAB === 'active' ? 'אין הזמנות פעילות 🎉' : 'אין עדיין הזמנות שהושלמו' }));
+    data.orders.forEach(function (o) {
+      var isNew = TAB === 'active' && lastMax !== null && o.n > lastMax;
+      list.appendChild(orderCard(o, isNew));
+    });
+    if (TAB === 'active') {
+      if (lastMax !== null && max > lastMax) { beep(); if (navigator.vibrate) navigator.vibrate([200, 100, 200]); }
+      if (max > (lastMax || 0)) lastMax = max;
+    }
+  }
+
+  function renderRequests(rows) {
+    var list = $('list'); list.textContent = '';
+    if (!rows.length) return list.appendChild(h('div', { class: 'empty', text: 'אין פניות ממתינות' }));
+    rows.forEach(function (r) {
+      list.appendChild(h('div', { class: 'card' },
+        h('div', { class: 'row' }, h('span', { class: 'who', text: r.name || 'לקוח' }), h('span', { class: 'time', text: ago(new Date(r.createdAt).getTime()) })),
+        h('div', { class: 'who' },
+          h('a', { href: 'tel:+' + encodeURIComponent(r.phone), text: '📞 ' + localPhone(r.phone) }),
+          h('a', { href: 'https://wa.me/' + encodeURIComponent(r.phone), target: '_blank', rel: 'noopener', text: 'וואטסאפ' })),
+        h('div', { class: 'actions' }, h('button', { class: 'main', text: 'טופל', onclick: function () {
+          api('/admin/api/requests/' + r.id + '/done', { body: {} }).then(load);
+        } }))
+      ));
+    });
+  }
+
+  var busy = false;
+  function load() {
+    if (busy) return; busy = true;
+    var p = api('/admin/api/orders?view=' + (TAB === 'done' ? 'done' : 'active')).then(function (data) {
+      $('dot').classList.remove('off');
+      $('title').textContent = data.business ? 'הזמנות – ' + data.business : 'הזמנות';
+      badge($('bActive'), data.counts.active); badge($('bReq'), data.counts.requests);
+      document.title = (data.counts.new ? '(' + data.counts.new + ') ' : '') + 'הזמנות';
+      if (TAB === 'requests') return api('/admin/api/requests').then(function (r) { renderRequests(r.requests); });
+      renderOrders(data);
+    }).catch(function () { $('dot').classList.add('off'); });
+    p.then(function () { busy = false; }, function () { busy = false; });
+  }
+
+  document.querySelectorAll('nav button').forEach(function (b) {
+    b.addEventListener('click', function () {
+      TAB = b.getAttribute('data-tab');
+      document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
+      load();
+    });
+  });
+
+  try { if (localStorage.getItem('sound') === '1') { /* needs a tap to unlock audio on phones */ $('soundBtn').textContent = '🔕 צליל (הקש להפעלה)'; } } catch (e) {}
+  setInterval(function () { if (!document.hidden) load(); }, 7000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
+  load();
+})();
+</script>
+</body>
+</html>

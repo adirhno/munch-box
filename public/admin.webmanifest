@@ -1,0 +1,23 @@
+{
+  "name": "ניהול הזמנות",
+  "short_name": "הזמנות",
+  "start_url": "/admin",
+  "scope": "/",
+  "display": "standalone",
+  "dir": "rtl",
+  "lang": "he",
+  "background_color": "#f4f1ea",
+  "theme_color": "#1f5f4a",
+  "icons": [
+    {
+      "src": "/admin-icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/admin-icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
+}

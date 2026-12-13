@@ -1,0 +1,14 @@
+{
+  "name": "munch-box-bot",
+  "version": "0.3.0",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node test-flow.js && node test-admin.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.4.5",
+    "express": "^4.19.2",
+    "mongodb": "^6.8.0"
+  }
+}
