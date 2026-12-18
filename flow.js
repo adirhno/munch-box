@@ -14,10 +14,8 @@ const TEXT = Object.assign(
     readyNote: 'נודיע לכם בוואטסאפ ברגע שההזמנה מוכנה 🙏\nתודה!',
     skip: 'דלג',
     back: '⬅ חזור',
-    askName: 'על איזה שם להרשום את ההזמנה?' + HINT,
+    askName: 'על איזה שם לרשום את ההזמנה?',
     askAddress: 'מה הכתובת למשלוח?' + HINT,
-    askWhenPickup: 'באיזו שעה תרצו לאסוף? (למשל: היום ב-17:00)' + HINT,
-    askWhenDelivery: 'מתי תרצו שנספק? (למשל: מחר בבוקר)' + HINT,
     askMethod: 'איסוף עצמי או משלוח?',
     cancelled: 'ההזמנה בוטלה.',
     handoff: 'העברתי את הפנייה, ניצור איתכם קשר בהקדם 🙏',
@@ -107,7 +105,6 @@ const REASK = {
   name: c => c.wa.sendText(c.phone, TEXT.askName),
   method: c => c.wa.sendButtons(c.phone, TEXT.askMethod, [{ id: 'pickup', title: 'איסוף עצמי' }, { id: 'delivery', title: 'משלוח' }, backBtn()]),
   address: c => c.wa.sendText(c.phone, TEXT.askAddress),
-  when: c => askWhen(c),
   confirm: c => askConfirm(c)
 };
 
@@ -222,7 +219,7 @@ function summaryText(chat) {
     '',
     `שם: ${i.name}`,
     `${i.method}${i.address ? ': ' + i.address : ''}`,
-    `מתי: ${i.when}`
+    ...(i.when ? [`מתי: ${i.when}`] : [])
   ].join('\n');
 }
 
@@ -233,11 +230,6 @@ async function askConfirm(c) {
     { id: 'cancel', title: 'ביטול' },
     backBtn()
   ]);
-}
-
-async function askWhen(c) {
-  c.chat.step = 'when';
-  return c.wa.sendText(c.phone, c.chat.info.method === 'משלוח' ? TEXT.askWhenDelivery : TEXT.askWhenPickup);
 }
 
 async function handoff(c) {
@@ -265,7 +257,7 @@ async function saveOrder(c) {
     customerName: chat.info.name,
     method: chat.info.method,
     address: chat.info.address || '',
-    when: chat.info.when,
+    when: chat.info.when || '',
     items: chat.cart,
     total: cartTotal(chat.cart),
     status: 'new',
@@ -361,13 +353,13 @@ const STEPS = {
       ]);
     }
     c.chat.info.method = 'איסוף עצמי';
-    return askWhen(c);
+    return askConfirm(c);
   },
 
   async method(c) {
     if (c.input.id === 'pickup') {
       c.chat.info.method = 'איסוף עצמי';
-      return askWhen(c);
+      return askConfirm(c);
     }
     if (c.input.id === 'delivery') {
       c.chat.info.method = 'משלוח';
@@ -380,12 +372,6 @@ const STEPS = {
   async address(c) {
     if (c.input.kind !== 'text' || !c.input.text.trim()) return c.wa.sendText(c.phone, TEXT.askAddress);
     c.chat.info.address = c.input.text.trim().slice(0, 150);
-    return askWhen(c);
-  },
-
-  async when(c) {
-    if (c.input.kind !== 'text' || !c.input.text.trim()) return askWhen(c);
-    c.chat.info.when = c.input.text.trim().slice(0, 80);
     return askConfirm(c);
   },
 

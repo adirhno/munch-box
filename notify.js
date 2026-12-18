@@ -14,9 +14,9 @@ async function notifyOwner(order) {
     ...order.items.map(itemLine),
     '',
     `👤 ${order.customerName} (${order.phone})`,
-    `${order.method}${order.address ? ': ' + order.address : ''}`,
-    `⏰ ${order.when}`
+    `${order.method}${order.address ? ': ' + order.address : ''}`
   ];
+  if (order.when) lines.push(`⏰ ${order.when}`);
   if (process.env.ADMIN_URL) lines.push('', process.env.ADMIN_URL.replace(/\/$/, '') + '/admin');
   const res = await fetch(`https://api.telegram.org/bot${token}/sendMessage`, {
     method: 'POST',

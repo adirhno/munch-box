@@ -170,7 +170,10 @@
       h('a', { href: 'https://wa.me/' + encodeURIComponent(o.phone), target: '_blank', rel: 'noopener', text: 'וואטסאפ' })
     ));
     card.appendChild(items);
-    card.appendChild(h('div', { class: 'meta' }, h('b', { text: o.method }), o.address ? ' – ' + o.address : '', ' · ', h('b', { text: o.when }), o.total ? ' · סה״כ ' + o.total + '₪' : ''));
+    var parts = [];
+    if (o.when) parts.push(o.when);
+    if (o.total) parts.push('סה״כ ' + o.total + '₪');
+    card.appendChild(h('div', { class: 'meta' }, h('b', { text: o.method }), o.address ? ' – ' + o.address : '', parts.length ? ' · ' + parts.join(' · ') : ''));
 
     var acts = h('div', { class: 'actions' });
     function setStatus(status, ask) {
