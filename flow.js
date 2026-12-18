@@ -30,6 +30,17 @@ const productById = id => (menu.products || []).find(p => p.id === id);
 const choiceTitle = ch => ch.label + (ch.price && !/₪/.test(ch.label) ? ` ${ch.price}₪` : '');
 const countOf = qty => (/^\d{1,3}$/.test(String(qty).trim()) ? Number(qty) : null);
 const money = n => `${n}₪`;
+// 0.5 -> חצי קילו, 1 -> קילו, 1.5 -> קילו וחצי, 2 -> 2 קילו, 2.5 -> 2 וחצי קילו
+const weightText = kg => {
+  if (kg === 0.5) return 'חצי קילו';
+  if (kg === 1) return 'קילו';
+  if (Number.isInteger(kg)) return `${kg} קילו`;
+  return Math.floor(kg) === 1 ? 'קילו וחצי' : `${Math.floor(kg)} וחצי קילו`;
+};
+const priceOf = ch => (ch.price && !/₪/.test(ch.label) ? ` – ${ch.price}₪` : '');
+// the menu of a category shown as the question itself, e.g. "קינוחים: • וופל בלגי – 35₪ ..."
+const menuText = (product, opt) =>
+  `*${product.name}*\n` + opt.choices.map(ch => `• ${ch.label}${priceOf(ch)}${ch.info ? ` (${ch.info})` : ''}`).join('\n') + '\n\nלבחירה לחצו על הכפתור 👇';
 const quantitiesOf = p => p.quantities || menu.quantities || ['1', '2', '3', '4', '5'];
 const fresh = phone => ({ _id: phone, step: 'home', cart: [], draft: null, info: {}, updatedAt: Date.now() });
 const resetChat = chat => Object.assign(chat, { step: 'home', cart: [], draft: null, info: {} });
@@ -96,10 +107,13 @@ async function askNextOption(c) {
   if (!opt) return askNote(c);
   chat.draft.current = opt;
   chat.step = 'option';
+  const product = productById(chat.draft.productId);
+  // items that are the menu itself ("flat" categories): show the menu right away instead of a question
+  const body = product.flat && chat.draft.picks.length === 0 ? menuText(product, opt) : opt.label;
   if (opt.choices.length <= 3) {
-    return wa.sendButtons(phone, opt.label, opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
+    return wa.sendButtons(phone, body, opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
   }
-  return wa.sendList(phone, opt.label, 'בחירה', opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
+  return wa.sendList(phone, body, 'בחירה', opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
 }
 
 async function askNote(c) {
@@ -128,12 +142,14 @@ function buildItem(chat, qty) {
     if (p.price) unit = p.price;      // the choice has its own price
     if (p.add) unit = (unit || 0) + p.add; // the choice adds to the price (e.g. extra scoop +5)
   });
+  const kg = picks.reduce((s, p) => s || p.weightKg || 0, 0); // weight of one unit, e.g. an ice cream box
   const labels = picks.map(p => p.label);
   const flat = product.flat && labels.length;
   const item = { product: flat ? labels[0] : product.name, selections: flat ? labels.slice(1) : labels, qty };
   if (chat.draft.noteText) item.selections.push(chat.draft.noteText);
   const n = countOf(qty);
   if (unit && n) { item.unitPrice = unit; item.lineTotal = unit * n; }
+  if (kg && n) item.qtyNote = `${weightText(kg * n)} סה"כ`;
   return item;
 }
 
@@ -154,7 +170,7 @@ async function addToCart(c, qty) {
 const cartTotal = cart => (cart.length && cart.every(it => it.lineTotal) ? cart.reduce((s, it) => s + it.lineTotal, 0) : null);
 
 const itemLine = it =>
-  `${it.product}${it.selections.length ? ' (' + it.selections.join(', ') + ')' : ''} ${countOf(it.qty) ? '× ' : '– '}${it.qty}${it.lineTotal ? ' – ' + money(it.lineTotal) : ''}`;
+  `${it.product}${it.selections.length ? ' (' + it.selections.join(', ') + ')' : ''} ${countOf(it.qty) ? '× ' : '– '}${it.qty}${it.qtyNote ? ` (${it.qtyNote})` : ''}${it.lineTotal ? ' – ' + money(it.lineTotal) : ''}`;
 
 function summaryText(chat) {
   const lines = chat.cart.map((it, i) => `${i + 1}. ${itemLine(it)}`);
@@ -250,7 +266,7 @@ const STEPS = {
     const opt = chat.draft.current;
     const choice = opt && opt.choices.find(ch => 'o:' + ch.id === input.id);
     if (!choice) { chat.draft.pending.unshift(opt); return askNextOption(c); }
-    chat.draft.picks.push({ label: choice.label, price: choice.price || 0, add: choice.add || 0 });
+    chat.draft.picks.push({ label: choice.label, price: choice.price || 0, add: choice.add || 0, weightKg: choice.weightKg || 0 });
     if (choice.note) chat.draft.note = choice.note;
     if (choice.then) chat.draft.pending.unshift(...JSON.parse(JSON.stringify(choice.then)));
     return askNextOption(c);
