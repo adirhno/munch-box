@@ -4,17 +4,20 @@ const defaultWa = require('./whatsapp');
 const menu = require('./menu.json');
 
 const B = menu.business || {};
+const HINT = '\n↩️ לחזרה לשלב הקודם כתבו "חזור"';
 const TEXT = Object.assign(
   {
     greet: `שלום! 👋 אני העוזר הדיגיטלי של ${B.name || 'העסק'}. איך אפשר לעזור?`,
     chooseProduct: 'מה תרצו להזמין?',
     chooseQty: 'כמה?',
-    qtyOther: 'כתבו את הכמות הרצויה (למשל: 7)',
+    qtyOther: 'כתבו את הכמות הרצויה (למשל: 7)' + HINT,
+    readyNote: 'נודיע לכם בוואטסאפ ברגע שההזמנה מוכנה 🙏\nתודה!',
     skip: 'דלג',
-    askName: 'על איזה שם להרשום את ההזמנה?',
-    askAddress: 'מה הכתובת למשלוח?',
-    askWhenPickup: 'באיזו שעה תרצו לאסוף? (למשל: היום ב-17:00)',
-    askWhenDelivery: 'מתי תרצו שנספק? (למשל: מחר בבוקר)',
+    back: '⬅ חזור',
+    askName: 'על איזה שם להרשום את ההזמנה?' + HINT,
+    askAddress: 'מה הכתובת למשלוח?' + HINT,
+    askWhenPickup: 'באיזו שעה תרצו לאסוף? (למשל: היום ב-17:00)' + HINT,
+    askWhenDelivery: 'מתי תרצו שנספק? (למשל: מחר בבוקר)' + HINT,
     askMethod: 'איסוף עצמי או משלוח?',
     cancelled: 'ההזמנה בוטלה.',
     handoff: 'העברתי את הפנייה, ניצור איתכם קשר בהקדם 🙏',
@@ -42,8 +45,12 @@ const priceOf = ch => (ch.price && !/₪/.test(ch.label) ? ` – ${ch.price}₪`
 const menuText = (product, opt) =>
   `*${product.name}*\n` + opt.choices.map(ch => `• ${ch.label}${priceOf(ch)}${ch.info ? ` (${ch.info})` : ''}`).join('\n') + '\n\nלבחירה לחצו על הכפתור 👇';
 const quantitiesOf = p => p.quantities || menu.quantities || ['1', '2', '3', '4', '5'];
-const fresh = phone => ({ _id: phone, step: 'home', cart: [], draft: null, info: {}, updatedAt: Date.now() });
-const resetChat = chat => Object.assign(chat, { step: 'home', cart: [], draft: null, info: {} });
+const fresh = phone => ({ _id: phone, step: 'home', cart: [], draft: null, info: {}, history: [], updatedAt: Date.now() });
+const resetChat = chat => Object.assign(chat, { step: 'home', cart: [], draft: null, info: {}, history: [] });
+const BACK_WORDS = ['חזור', 'חזרה', 'אחורה', 'back'];
+const backBtn = () => ({ id: 'back', title: TEXT.back });
+// what "back" restores: where the customer was before their last answer
+const snapshot = chat => ({ step: chat.step, draft: chat.draft, info: chat.info, cart: chat.cart });
 
 async function handle({ db, phone, profileName, input, wa = defaultWa, phoneId = '', onOrder = null }) {
   const chats = db.collection('chats');
@@ -75,7 +82,41 @@ async function route(c) {
     await wa.sendText(phone, TEXT.cancelled);
     return sendHome(c);
   }
-  return (STEPS[chat.step] || STEPS.home)(c);
+  if (input.id === 'back' || (input.kind === 'text' && BACK_WORDS.includes(text.toLowerCase()))) return goBack(c);
+  // remember where we were, so "back" can return here
+  const before = JSON.stringify(snapshot(chat));
+  chat.history = chat.history || [];
+  chat.history.push(JSON.parse(before));
+  if (chat.history.length > 40) chat.history.shift();
+  await (STEPS[chat.step] || STEPS.home)(c);
+  // the same question was asked again (invalid answer): nothing to go back to
+  if (JSON.stringify(snapshot(chat)) === before) chat.history.pop();
+}
+
+// asks again the question that belongs to a step
+const REASK = {
+  home: c => sendHome(c),
+  product: c => startOrder(c),
+  option: c => { c.chat.draft.pending.unshift(c.chat.draft.current); return askNextOption(c); },
+  note: c => askNote(c),
+  qty: c => askQty(c),
+  qty_text: c => c.wa.sendText(c.phone, TEXT.qtyOther),
+  more: c => c.wa.sendButtons(c.phone, `נוסף להזמנה: ${itemLine(c.chat.cart[c.chat.cart.length - 1])}\nרוצים להוסיף עוד?`, [
+    { id: 'more', title: 'להוסיף עוד' }, { id: 'done', title: 'סיום הזמנה' }, { id: 'cancel', title: 'ביטול' }
+  ]),
+  name: c => c.wa.sendText(c.phone, TEXT.askName),
+  method: c => c.wa.sendButtons(c.phone, TEXT.askMethod, [{ id: 'pickup', title: 'איסוף עצמי' }, { id: 'delivery', title: 'משלוח' }, backBtn()]),
+  address: c => c.wa.sendText(c.phone, TEXT.askAddress),
+  when: c => askWhen(c),
+  confirm: c => askConfirm(c)
+};
+
+async function goBack(c) {
+  const { chat } = c;
+  const prev = (chat.history || []).pop();
+  if (!prev) return sendHome(c);
+  Object.assign(chat, { step: prev.step, draft: prev.draft, info: prev.info, cart: prev.cart });
+  return (REASK[chat.step] || REASK.home)(c);
 }
 
 // ---------- helpers that send the next question ----------
@@ -96,7 +137,7 @@ async function startOrder(c) {
     c.phone,
     TEXT.chooseProduct,
     'לתפריט',
-    products.map(p => ({ id: 'p:' + p.id, title: p.name })),
+    [...products.map(p => ({ id: 'p:' + p.id, title: p.name })), backBtn()],
     'מוצרים'
   );
 }
@@ -110,10 +151,9 @@ async function askNextOption(c) {
   const product = productById(chat.draft.productId);
   // items that are the menu itself ("flat" categories): show the menu right away instead of a question
   const body = product.flat && chat.draft.picks.length === 0 ? menuText(product, opt) : opt.label;
-  if (opt.choices.length <= 3) {
-    return wa.sendButtons(phone, body, opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
-  }
-  return wa.sendList(phone, body, 'בחירה', opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
+  const rows = opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) }));
+  if (rows.length <= 2) return wa.sendButtons(phone, body, [...rows, backBtn()]);
+  return wa.sendList(phone, body, 'בחירה', [...rows, backBtn()]);
 }
 
 async function askNote(c) {
@@ -122,14 +162,14 @@ async function askNote(c) {
   const noteText = chat.draft.note || product.note;
   if (!noteText || chat.draft.noteDone) return askQty(c);
   chat.step = 'note';
-  return c.wa.sendButtons(c.phone, noteText + '\n(כתבו בהודעה, או לחצו על "דלג")', [{ id: 'skip', title: TEXT.skip }]);
+  return c.wa.sendButtons(c.phone, noteText + '\n(כתבו בהודעה, או לחצו על "דלג")', [{ id: 'skip', title: TEXT.skip }, backBtn()]);
 }
 
 async function askQty(c) {
   const product = productById(c.chat.draft.productId);
   c.chat.step = 'qty';
   const rows = quantitiesOf(product).map((q, i) => ({ id: 'q:' + i, title: q }));
-  rows.push({ id: 'q:other', title: 'כמות אחרת' });
+  rows.push({ id: 'q:other', title: 'כמות אחרת' }, backBtn());
   return c.wa.sendList(c.phone, TEXT.chooseQty, 'כמות', rows, 'כמויות');
 }
 
@@ -190,7 +230,8 @@ async function askConfirm(c) {
   c.chat.step = 'confirm';
   return c.wa.sendButtons(c.phone, summaryText(c.chat) + '\n\nלאשר?', [
     { id: 'confirm', title: 'אישור ההזמנה' },
-    { id: 'cancel', title: 'ביטול' }
+    { id: 'cancel', title: 'ביטול' },
+    backBtn()
   ]);
 }
 
@@ -232,7 +273,7 @@ async function saveOrder(c) {
   };
   await db.collection('orders').insertOne(order);
   if (c.onOrder) Promise.resolve(c.onOrder(order)).catch(e => console.error('onOrder error', e));
-  const text = `✅ ההזמנה התקבלה! מספר הזמנה: #${n}\n\n${summaryText(chat)}\n\nתודה!`;
+  const text = `✅ ההזמנה התקבלה! מספר הזמנה: #${n}\n\n${summaryText(chat)}\n\n${TEXT.readyNote}`;
   resetChat(chat);
   return wa.sendText(phone, text);
 }
@@ -315,7 +356,8 @@ const STEPS = {
       c.chat.step = 'method';
       return c.wa.sendButtons(c.phone, TEXT.askMethod, [
         { id: 'pickup', title: 'איסוף עצמי' },
-        { id: 'delivery', title: 'משלוח' }
+        { id: 'delivery', title: 'משלוח' },
+        backBtn()
       ]);
     }
     c.chat.info.method = 'איסוף עצמי';

@@ -26,6 +26,9 @@
   nav .badge{display:inline-block;min-width:20px;padding:0 6px;border-radius:99px;background:#e53935;color:#fff;font-size:13px;margin-inline-start:4px}
   main{max-width:720px;margin:0 auto;padding:14px}
   .empty{text-align:center;color:var(--mute);padding:50px 0}
+  .loading{display:flex;align-items:center;justify-content:center;min-height:50vh}
+  .spin{width:42px;height:42px;border:4px solid #ddd8cb;border-top-color:var(--green);border-radius:50%;animation:spin .8s linear infinite}
+  @keyframes spin{to{transform:rotate(360deg)}}
   .card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
   .card.new{border-color:#e0a82e;box-shadow:0 0 0 2px rgba(224,168,46,.25)}
   .card.flash{animation:flash 1.4s ease 3}
@@ -154,7 +157,7 @@
     var items = h('ul');
     o.items.forEach(function (it) {
       var sel = it.selections && it.selections.length ? ' (' + it.selections.join(', ') + ')' : '';
-      items.appendChild(h('li', { text: it.product + sel + ' – ' + it.qty }));
+      items.appendChild(h('li', { text: it.product + sel + ' – ' + it.qty + (it.qtyNote ? ' (' + it.qtyNote + ')' : '') }));
     });
     var card = h('div', { class: 'card ' + o.status + (flash ? ' flash' : '') });
     card.appendChild(h('div', { class: 'row' },
@@ -225,38 +228,54 @@
           h('a', { href: 'tel:+' + encodeURIComponent(r.phone), text: '📞 ' + localPhone(r.phone) }),
           h('a', { href: 'https://wa.me/' + encodeURIComponent(r.phone), target: '_blank', rel: 'noopener', text: 'וואטסאפ' })),
         h('div', { class: 'actions' }, h('button', { class: 'main', text: 'טופל', onclick: function () {
-          api('/admin/api/requests/' + r.id + '/done', { body: {} }).then(load);
+          api('/admin/api/requests/' + r.id + '/done', { body: {} }).then(function () { load(); });
         } }))
       ));
     });
   }
 
-  var busy = false;
-  function load() {
-    if (busy) return; busy = true;
-    var p = api('/admin/api/orders?view=' + (TAB === 'done' ? 'done' : 'active')).then(function (data) {
+  // spinner in the middle of the list while a tab is loading (not on the silent 7-second refresh)
+  function showLoading() {
+    var list = $('list'); list.textContent = '';
+    var box = h('div', { class: 'loading', role: 'status', 'aria-label': 'טוען' }, h('div', { class: 'spin' }));
+    list.appendChild(box);
+  }
+
+  var busy = false, queued = false;
+  function load(spin) {
+    if (busy) { if (spin) queued = true; return; } // a tab was tapped while a refresh was running: load again right after
+    busy = true;
+    var tab = TAB;
+    if (spin) showLoading();
+    api('/admin/api/orders?view=' + (tab === 'done' ? 'done' : 'active')).then(function (data) {
       $('dot').classList.remove('off');
       $('title').textContent = data.business ? 'הזמנות – ' + data.business : 'הזמנות';
       badge($('bActive'), data.counts.active); badge($('bReq'), data.counts.requests);
       document.title = (data.counts.new ? '(' + data.counts.new + ') ' : '') + 'הזמנות';
-      if (TAB === 'requests') return api('/admin/api/requests').then(function (r) { renderRequests(r.requests); });
+      if (tab !== TAB) return; // the user already switched to another tab
+      if (tab === 'requests') return api('/admin/api/requests').then(function (r) { if (tab === TAB) renderRequests(r.requests); });
       renderOrders(data);
-    }).catch(function () { $('dot').classList.add('off'); });
-    p.then(function () { busy = false; }, function () { busy = false; });
+    }).catch(function () {
+      $('dot').classList.add('off');
+      if (spin && tab === TAB) { var list = $('list'); list.textContent = ''; list.appendChild(h('div', { class: 'empty', text: 'אין חיבור לשרת, מנסה שוב…' })); }
+    }).then(function () {
+      busy = false;
+      if (queued) { queued = false; load(true); }
+    });
   }
 
   document.querySelectorAll('nav button').forEach(function (b) {
     b.addEventListener('click', function () {
       TAB = b.getAttribute('data-tab');
       document.querySelectorAll('nav button').forEach(function (x) { x.classList.toggle('on', x === b); });
-      load();
+      load(true);
     });
   });
 
   try { if (localStorage.getItem('sound') === '1') { /* needs a tap to unlock audio on phones */ $('soundBtn').textContent = '🔕 צליל (הקש להפעלה)'; } } catch (e) {}
   setInterval(function () { if (!document.hidden) load(); }, 7000);
   document.addEventListener('visibilitychange', function () { if (!document.hidden) load(); });
-  load();
+  load(true);
 })();
 </script>
 </body>
