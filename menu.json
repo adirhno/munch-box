@@ -27,7 +27,8 @@
             { "id": "bluemastic", "label": "מסטיק כחול" },
             { "id": "oreo", "label": "אוריו" },
             { "id": "kinder", "label": "קינדר" },
-            { "id": "dulce", "label": "ריבת חלב" }
+            { "id": "dulce", "label": "ריבת חלב" },
+            { "id": "none", "label": "בלי גלידה" }
           ]
         }
       ]
