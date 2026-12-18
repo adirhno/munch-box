@@ -1,17 +1,35 @@
 {
-  "business": {
-    "name": "Munch Box",
-    "hours": "שעות הפתיחה שלכם כאן",
-    "address": "הכתובת שלכם כאן",
-    "delivery": false
-  },
+  "business": { "name": "Munch Box", "hours": "שעות הפתיחה שלכם כאן", "address": "הכתובת שלכם כאן", "delivery": false },
   "quantities": ["1", "2", "3", "4", "5"],
   "products": [
     {
       "id": "pastry",
       "name": "קרואסון גלידה",
       "price": 35,
-      "note": "איזה כדור גלידה ואיזה ממרח שוקולד?"
+      "options": [
+        {
+          "id": "spread",
+          "label": "איזה ממרח שוקולד?",
+          "choices": [
+            { "id": "amsterdam", "label": "אמסטרדם" },
+            { "id": "red", "label": "רד" },
+            { "id": "kinder", "label": "קינדר" }
+          ]
+        },
+        {
+          "id": "scoop",
+          "label": "איזה טעם גלידה?",
+          "choices": [
+            { "id": "coconut", "label": "קוקוס" },
+            { "id": "vanilla", "label": "וניל" },
+            { "id": "pinkmastic", "label": "מסטיק ורוד" },
+            { "id": "bluemastic", "label": "מסטיק כחול" },
+            { "id": "oreo", "label": "אוריו" },
+            { "id": "kinder", "label": "קינדר" },
+            { "id": "dulce", "label": "ריבת חלב" }
+          ]
+        }
+      ]
     },
     {
       "id": "desserts",
@@ -22,13 +40,46 @@
           "id": "item",
           "label": "איזה קינוח?",
           "choices": [
-            { "id": "waffle", "label": "וופל בלגי", "price": 40, "note": "איזה כדור גלידה ואיזה שוקולד?" },
+            {
+              "id": "waffle",
+              "label": "וופל בלגי",
+              "price": 35,
+              "note": "איזה שוקולד?",
+              "then": [
+                {
+                  "id": "extra",
+                  "label": "להוסיף כדור גלידה? (+5₪)",
+                  "choices": [
+                    { "id": "no", "label": "בלי גלידה" },
+                    {
+                      "id": "yes",
+                      "label": "עם כדור גלידה",
+                      "add": 5,
+                      "then": [
+                        {
+                          "id": "scoop",
+                          "label": "איזה טעם גלידה?",
+                          "choices": [
+                            { "id": "coconut", "label": "קוקוס" },
+                            { "id": "vanilla", "label": "וניל" },
+                            { "id": "pinkmastic", "label": "מסטיק ורוד" },
+                            { "id": "bluemastic", "label": "מסטיק כחול" },
+                            { "id": "oreo", "label": "אוריו" },
+                            { "id": "kinder", "label": "קינדר" },
+                            { "id": "dulce", "label": "ריבת חלב" }
+                          ]
+                        }
+                      ]
+                    }
+                  ]
+                }
+              ]
+            },
             { "id": "cookies", "label": "קוקיז בטעמים", "note": "איזה טעם?" },
-            { "id": "crepe", "label": "קרפ צרפתי", "price": 25, "note": "איזה שוקולד?" },
-            { "id": "pashapish10", "label": "פשאפיש 10₪", "price": 10, "note": "איזה שוקולד?" },
-            { "id": "pashapish20", "label": "פשאפיש 20₪", "price": 20, "note": "איזה שוקולד?" },
-            { "id": "box_half", "label": "קופסת גלידה חצי קילו", "note": "אילו טעמים?" },
-            { "id": "box_kilo", "label": "קופסת גלידה קילו", "note": "אילו טעמים?" }
+            { "id": "crepe_roll", "label": "קרפ רול", "price": 30, "note": "איזה שוקולד?" },
+            { "id": "pashapish", "label": "פשאפיש 10 ב-20₪", "price": 20, "note": "איזה שוקולד?" },
+            { "id": "box_half", "label": "קופסת גלידה חצי קילו", "note": "אילו טעמים? יש: קוקוס, וניל, מסטיק ורוד, מסטיק כחול, אוריו, קינדר, ריבת חלב" },
+            { "id": "box_kilo", "label": "קופסת גלידה קילו", "note": "אילו טעמים? יש: קוקוס, וניל, מסטיק ורוד, מסטיק כחול, אוריו, קינדר, ריבת חלב" }
           ]
         }
       ]
@@ -42,14 +93,12 @@
           "id": "flavor",
           "label": "איזה טעם?",
           "choices": [
-            { "id": "classic", "label": "קלאסי" },
             { "id": "lolita", "label": "לוליטה (קורנפלקס)" },
             { "id": "dubai", "label": "דובאי" },
             { "id": "mix", "label": "מיקס שוקולד" },
             { "id": "marshmallow", "label": "מרשמלו" },
             { "id": "oreo", "label": "אוריו" },
-            { "id": "lotus", "label": "לוטוס" },
-            { "id": "fruits", "label": "פירות" }
+            { "id": "lotus", "label": "לוטוס" }
           ]
         }
       ]
@@ -64,7 +113,8 @@
           "label": "איזו עוגה?",
           "choices": [
             { "id": "tres", "label": "טרליצ'ה", "price": 30 },
-            { "id": "souffle", "label": "סופלה", "price": 35 }
+            { "id": "souffle", "label": "סופלה", "price": 35 },
+            { "id": "lotus", "label": "לוטוס", "price": 30 }
           ]
         }
       ]
@@ -98,7 +148,9 @@
             { "id": "strawberry", "label": "תות" },
             { "id": "peachy", "label": "פרו בירי" },
             { "id": "mastic", "label": "מסטיק" },
-            { "id": "watermelon", "label": "אבטיח" }
+            { "id": "watermelon", "label": "אבטיח" },
+            { "id": "blueberry", "label": "בלו ברי" },
+            { "id": "forestfruit", "label": "פירות יער" }
           ]
         }
       ]
@@ -116,7 +168,7 @@
             { "id": "choco", "label": "שוקו חם", "price": 15 },
             { "id": "espresso", "label": "אספרסו", "price": 10 },
             { "id": "sahlab", "label": "סחלב", "price": 15 },
-            { "id": "tea", "label": "תה נענע", "price": 15 }
+            { "id": "tea", "label": "תה נענע", "price": 12 }
           ]
         }
       ]

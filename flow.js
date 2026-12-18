@@ -92,9 +92,9 @@ async function startOrder(c) {
 
 async function askNextOption(c) {
   const { chat, wa, phone } = c;
-  const product = productById(chat.draft.productId);
-  const opt = (product.options || [])[chat.draft.optIdx];
+  const opt = chat.draft.pending.shift(); // next question; a choice can add follow-up questions ("then")
   if (!opt) return askNote(c);
+  chat.draft.current = opt;
   chat.step = 'option';
   if (opt.choices.length <= 3) {
     return wa.sendButtons(phone, opt.label, opt.choices.map(ch => ({ id: 'o:' + ch.id, title: choiceTitle(ch) })));
@@ -122,17 +122,15 @@ async function askQty(c) {
 // turns the draft into a cart line. "flat" products are the items themselves (the first choice is the item name).
 function buildItem(chat, qty) {
   const product = productById(chat.draft.productId);
-  const picked = [];
+  const picks = chat.draft.picks;
   let unit = product.price || null;
-  (product.options || []).forEach(opt => {
-    const label = chat.draft.selections[opt.id];
-    if (label === undefined) return;
-    picked.push(label);
-    const ch = opt.choices.find(x => x.label === label);
-    if (ch && ch.price) unit = ch.price;
+  picks.forEach(p => {
+    if (p.price) unit = p.price;      // the choice has its own price
+    if (p.add) unit = (unit || 0) + p.add; // the choice adds to the price (e.g. extra scoop +5)
   });
-  const flat = product.flat && picked.length;
-  const item = { product: flat ? picked[0] : product.name, selections: flat ? picked.slice(1) : picked, qty };
+  const labels = picks.map(p => p.label);
+  const flat = product.flat && labels.length;
+  const item = { product: flat ? labels[0] : product.name, selections: flat ? labels.slice(1) : labels, qty };
   if (chat.draft.noteText) item.selections.push(chat.draft.noteText);
   const n = countOf(qty);
   if (unit && n) { item.unitPrice = unit; item.lineTotal = unit * n; }
@@ -243,19 +241,18 @@ const STEPS = {
     const id = (c.input.id || '').startsWith('p:') ? c.input.id.slice(2) : null;
     const product = id && productById(id);
     if (!product) return startOrder(c);
-    c.chat.draft = { productId: product.id, optIdx: 0, selections: {} };
+    c.chat.draft = { productId: product.id, pending: JSON.parse(JSON.stringify(product.options || [])), picks: [] };
     return askNextOption(c);
   },
 
   async option(c) {
     const { chat, input } = c;
-    const product = productById(chat.draft.productId);
-    const opt = product.options[chat.draft.optIdx];
+    const opt = chat.draft.current;
     const choice = opt && opt.choices.find(ch => 'o:' + ch.id === input.id);
-    if (!choice) return askNextOption(c);
-    chat.draft.selections[opt.id] = choice.label;
+    if (!choice) { chat.draft.pending.unshift(opt); return askNextOption(c); }
+    chat.draft.picks.push({ label: choice.label, price: choice.price || 0, add: choice.add || 0 });
     if (choice.note) chat.draft.note = choice.note;
-    chat.draft.optIdx += 1;
+    if (choice.then) chat.draft.pending.unshift(...JSON.parse(JSON.stringify(choice.then)));
     return askNextOption(c);
   },
 
